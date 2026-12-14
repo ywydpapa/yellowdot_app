@@ -3,6 +3,7 @@ import '../config/app_theme.dart';
 import '../models/board.dart';
 import '../models/group.dart';
 import '../services/api_service.dart';
+import '../widgets/member_avatar.dart';
 
 /// r15_addressbook의 HomeScreen 카드 메뉴 UX와
 /// yellowdot의 다중 모임 허브(Dashboard) 구조를 결합한 메인 화면입니다.
@@ -152,7 +153,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _buildHeroCard(session?.memberName ?? '회원', activeGroup, _data?.isDemoMode ?? false),
+                          _buildHeroCard(
+                            memberNo: _data?.me?.memberNo ?? session?.memberNo,
+                            userName: _data?.me?.memberName.isNotEmpty == true
+                                ? _data!.me!.memberName
+                                : (session?.memberName ?? '회원'),
+                            photoPath: _data?.me != null
+                                ? _data!.me!.photoPath
+                                : session?.photoPath,
+                            activeGroup: activeGroup,
+                            isDemoMode: _data?.isDemoMode ?? false,
+                          ),
                           const Padding(
                             padding: EdgeInsets.fromLTRB(20, 8, 20, 10),
                             child: Text(
@@ -177,7 +188,13 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildHeroCard(String userName, YdGroup? activeGroup, bool isDemoMode) {
+  Widget _buildHeroCard({
+    required int? memberNo,
+    required String userName,
+    required String? photoPath,
+    required YdGroup? activeGroup,
+    required bool isDemoMode,
+  }) {
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Container(
@@ -203,7 +220,20 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Row(
               children: [
-                const YellowDotLogo(size: 52),
+                GestureDetector(
+                  onTap: () async {
+                    await Navigator.pushNamed(context, '/profile');
+                    if (mounted) _loadDashboard();
+                  },
+                  child: MemberAvatar(
+                    memberNo: memberNo,
+                    name: userName,
+                    photoPath: photoPath,
+                    size: 52,
+                    borderRadius: 52 * 0.24,
+                    fallback: const YellowDotLogo(size: 52),
+                  ),
+                ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(

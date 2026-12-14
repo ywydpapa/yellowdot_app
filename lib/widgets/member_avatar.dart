@@ -13,6 +13,7 @@ class MemberAvatar extends StatelessWidget {
   final Uint8List? previewBytes;
   final double size;
   final double borderRadius;
+  final Widget? fallback;
 
   const MemberAvatar({
     super.key,
@@ -22,11 +23,17 @@ class MemberAvatar extends StatelessWidget {
     this.previewBytes,
     this.size = 52,
     this.borderRadius = 12,
+    this.fallback,
   });
 
   @override
   Widget build(BuildContext context) {
     final initial = name.trim().isNotEmpty ? name.trim().substring(0, 1) : '?';
+    final image = _resolveImageWidget(initial);
+
+    if (image == null && fallback != null) {
+      return fallback!;
+    }
 
     return Container(
       width: size,
@@ -38,12 +45,12 @@ class MemberAvatar extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
-        child: _buildImage(initial),
+        child: image ?? _fallback(initial),
       ),
     );
   }
 
-  Widget _buildImage(String initial) {
+  Widget? _resolveImageWidget(String initial) {
     // 1. 선택 직후 미리보기 바이트가 있는 경우 최우선 표시
     if (previewBytes != null && previewBytes!.isNotEmpty) {
       return Image.memory(
@@ -72,7 +79,7 @@ class MemberAvatar extends StatelessWidget {
     }
 
     if (raw.isEmpty) {
-      return _fallback(initial);
+      return null;
     }
 
     // 3. Base64 Data URI 지원
@@ -95,16 +102,18 @@ class MemberAvatar extends StatelessWidget {
     // 4. 로컬 파일 경로(서버 상대 경로가 아닌 실제 로컬 파일일 때만)
     final isServerRel = raw.startsWith('/static/') || raw.startsWith('static/');
     if (!kIsWeb && !isServerRel && !raw.startsWith('http://') && !raw.startsWith('https://')) {
-      final filePath = raw.startsWith('file://') ? raw.replaceFirst('file://', '') : raw;
-      final file = File(filePath);
-      if (file.existsSync()) {
-        return Image.file(
-          file,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _fallback(initial),
-        );
+      if (!raw.startsWith('local://')) {
+        final filePath = raw.startsWith('file://') ? raw.replaceFirst('file://', '') : raw;
+        final file = File(filePath);
+        if (file.existsSync()) {
+          return Image.file(
+            file,
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => _fallback(initial),
+          );
+        }
       }
       // 임시 캐시 파일이 정리되었더라도 저장된 바이트가 있으면 표시
       if (memberNo != null) {
@@ -123,10 +132,10 @@ class MemberAvatar extends StatelessWidget {
 
     // 5. 서버 URL 또는 서버 상대 경로(/static/uploads/members/... 등)
     if (raw.startsWith('local://')) {
-      return _fallback(initial);
+      return null;
     }
     final url = ApiConf.resolveMediaUrl(raw);
-    if (url.isEmpty) return _fallback(initial);
+    if (url.isEmpty) return null;
     return Image.network(
       url,
       width: size,
@@ -137,6 +146,9 @@ class MemberAvatar extends StatelessWidget {
   }
 
   Widget _fallback(String initial) {
+    if (fallback != null) {
+      return fallback!;
+    }
     return Center(
       child: Text(
         initial,

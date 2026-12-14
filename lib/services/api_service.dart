@@ -13,12 +13,14 @@ import '../models/user_session.dart';
 import 'demo_data.dart';
 
 class DashboardData {
+  final YdMember? me;
   final List<YdGroup> myGroups;
   final List<YdBoard> recentBoards;
   final List<YdGroup> exploreGroups;
   final bool isDemoMode;
 
   const DashboardData({
+    this.me,
     required this.myGroups,
     required this.recentBoards,
     required this.exploreGroups,
@@ -150,6 +152,7 @@ class ApiService {
                 : null,
             accessToken: (data['access_token'] ?? '').toString(),
             isDemoMode: false,
+            photoPath: data['photoPath']?.toString(),
           );
           await _persistSession(prefs, session, password, saveAutoLogin);
           currentSession = session;
@@ -170,7 +173,7 @@ class ApiService {
       await DemoDataStore.instance.loadPersistedPhotos();
       final demoUser = DemoDataStore.instance.authenticate(cleanId, password);
       if (demoUser == null) {
-        throw Exception('아이디 또는 비밀번호가 올바르지 않습니다. (체험: admin / 1234)');
+        throw Exception('아이디 또는 비밀번호가 올바르지 않습니다.');
       }
       final myGroups = DemoDataStore.instance.getMyGroups(demoUser.memberNo);
       final session = UserSession(
@@ -181,6 +184,7 @@ class ApiService {
         activeGroupNo: myGroups.isNotEmpty ? myGroups.first.groupNo : null,
         accessToken: 'demo-token-${demoUser.memberNo}',
         isDemoMode: true,
+        photoPath: demoUser.photoPath,
       );
       await _persistSession(prefs, session, password, saveAutoLogin);
       currentSession = session;
@@ -293,7 +297,40 @@ class ApiService {
             .timeout(const Duration(seconds: 5));
         if (res.statusCode == 200) {
           final data = jsonDecode(utf8.decode(res.bodyBytes));
+          YdMember? me;
+          if (data['me'] is Map<String, dynamic>) {
+            me = YdMember.fromJson(data['me'] as Map<String, dynamic>);
+          } else if (data['user'] is Map<String, dynamic>) {
+            me = YdMember.fromJson(data['user'] as Map<String, dynamic>);
+          } else if (data['photoPath'] != null) {
+            me = YdMember(
+              memberNo: session.memberNo,
+              loginId: session.loginId,
+              memberName: session.memberName,
+              role: session.role,
+              photoPath: data['photoPath']?.toString(),
+            );
+          }
+
+          if (me == null) {
+            try {
+              final profile = await fetchMyProfile();
+              me = profile.member;
+            } catch (_) {
+              // 프로필 조회 실패 시 대시보드 표시는 유지
+            }
+          }
+
+          if (me != null) {
+            currentSession = session.copyWith(
+              memberName: me.memberName.isNotEmpty ? me.memberName : session.memberName,
+              photoPath: me.photoPath,
+              clearPhoto: (me.photoPath ?? '').trim().isEmpty,
+            );
+          }
+
           return DashboardData(
+            me: me,
             myGroups: (data['my_groups'] as List? ?? [])
                 .map((e) => YdGroup.fromJson(e))
                 .toList(),
@@ -313,6 +350,16 @@ class ApiService {
 
     await DemoDataStore.instance.loadPersistedPhotos();
     final store = DemoDataStore.instance;
+    final me = store.members
+        .where((m) => m.memberNo == session.memberNo)
+        .firstOrNull;
+    if (me != null) {
+      currentSession = session.copyWith(
+        memberName: me.memberName,
+        photoPath: me.photoPath,
+        clearPhoto: (me.photoPath ?? '').trim().isEmpty,
+      );
+    }
     final myGroups = store.getMyGroups(session.memberNo);
     final myIds = myGroups.map((g) => g.groupNo).toSet();
     final recentBoards = store.boards
@@ -325,6 +372,7 @@ class ApiService {
         .toList();
 
     return DashboardData(
+      me: me,
       myGroups: myGroups,
       recentBoards: recentBoards,
       exploreGroups: exploreGroups,
@@ -577,8 +625,14 @@ class ApiService {
             .timeout(const Duration(seconds: 4));
         if (res.statusCode == 200) {
           final data = jsonDecode(utf8.decode(res.bodyBytes));
+          final me = YdMember.fromJson(data['me']);
+          currentSession = session.copyWith(
+            memberName: me.memberName.isNotEmpty ? me.memberName : session.memberName,
+            photoPath: me.photoPath,
+            clearPhoto: (me.photoPath ?? '').trim().isEmpty,
+          );
           return ProfileData(
-            member: YdMember.fromJson(data['me']),
+            member: me,
             histories: (data['histories'] as List? ?? [])
                 .map((e) => YdMemberHistory.fromJson(e))
                 .toList(),
@@ -642,7 +696,23 @@ class ApiService {
 
         final streamed = await request.send().timeout(const Duration(seconds: 10));
         if (streamed.statusCode == 200) {
-          currentSession = session.copyWith(memberName: updated.memberName);
+          String? updatedPhotoPath;
+          try {
+            final body = await streamed.stream.bytesToString();
+            final decoded = jsonDecode(body);
+            if (decoded is Map<String, dynamic>) {
+              if (decoded['me'] is Map<String, dynamic>) {
+                updatedPhotoPath = decoded['me']['photoPath']?.toString();
+              } else if (decoded['photoPath'] != null) {
+                updatedPhotoPath = decoded['photoPath']?.toString();
+              }
+            }
+          } catch (_) {}
+          currentSession = session.copyWith(
+            memberName: updated.memberName,
+            photoPath: updatedPhotoPath,
+            clearPhoto: removePhoto,
+          );
           return;
         }
       } catch (_) {
@@ -687,7 +757,12 @@ class ApiService {
       } else if (removePhoto) {
         await store.setMemberPhoto(updated.memberNo, null);
       }
-      currentSession = session.copyWith(memberName: updated.memberName);
+      final saved = store.members[idx];
+      currentSession = session.copyWith(
+        memberName: saved.memberName,
+        photoPath: saved.photoPath,
+        clearPhoto: (saved.photoPath ?? '').trim().isEmpty,
+      );
     }
   }
 

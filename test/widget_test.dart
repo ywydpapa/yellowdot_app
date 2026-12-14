@@ -2,8 +2,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:yellowdot_app/config/app_theme.dart';
 import 'package:yellowdot_app/main.dart';
 import 'package:yellowdot_app/screens/group_detail_screen.dart';
+import 'package:yellowdot_app/screens/home_screen.dart';
 import 'package:yellowdot_app/services/api_service.dart';
 import 'package:yellowdot_app/services/demo_data.dart';
 import 'package:yellowdot_app/widgets/member_avatar.dart';
@@ -72,5 +74,39 @@ void main() {
     expect(find.byType(Image), findsOneWidget);
     expect(find.text('김'), findsNothing);
     expect(find.text('박'), findsOneWidget);
+  });
+
+  testWidgets('HomeScreen shows user photo in hero card when set and YellowDotLogo when absent', (WidgetTester tester) async {
+    await ApiService.instance.login(loginId: 'admin', password: '1234', saveAutoLogin: false);
+
+    // 1. 사진 미지정 상태: AppBar + HeroCard 모두 YellowDotLogo 표시
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: HomeScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('김노란님의 모임 허브'), findsOneWidget);
+    expect(find.byType(YellowDotLogo), findsNWidgets(2));
+
+    // 2. 사진 지정 상태: HeroCard에 지정된 사진 표시 (YellowDotLogo는 AppBar 1개만 표시)
+    await DemoDataStore.instance.setMemberPhoto(1, _testPngBytes);
+    await tester.pumpWidget(
+      const MaterialApp(
+        key: ValueKey('with-photo'),
+        home: HomeScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(YellowDotLogo), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(MemberAvatar),
+        matching: find.byType(Image),
+      ),
+      findsOneWidget,
+    );
   });
 }

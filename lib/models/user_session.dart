@@ -6,6 +6,7 @@ class UserSession {
   final int? activeGroupNo;
   final String accessToken;
   final bool isDemoMode;
+  final String? photoPath;
 
   const UserSession({
     required this.memberNo,
@@ -15,12 +16,15 @@ class UserSession {
     this.activeGroupNo,
     this.accessToken = '',
     this.isDemoMode = false,
+    this.photoPath,
   });
 
   UserSession copyWith({
     String? memberName,
     int? activeGroupNo,
     bool? isDemoMode,
+    String? photoPath,
+    bool clearPhoto = false,
   }) {
     return UserSession(
       memberNo: memberNo,
@@ -30,6 +34,7 @@ class UserSession {
       activeGroupNo: activeGroupNo ?? this.activeGroupNo,
       accessToken: accessToken,
       isDemoMode: isDemoMode ?? this.isDemoMode,
+      photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
     );
   }
 }

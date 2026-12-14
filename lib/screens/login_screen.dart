@@ -51,11 +51,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _fillDemoAccount() {
-    _idController.text = 'admin';
-    _pwController.text = '1234';
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -95,7 +90,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
                       labelText: '아이디',
-                      hintText: '로그인 아이디 입력 (예: admin)',
+                      hintText: '로그인 아이디 입력',
                       prefixIcon: Icon(Icons.person_outline, color: AppColors.primaryInk),
                     ),
                   ),
@@ -107,7 +102,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     onSubmitted: (_) => _login(),
                     decoration: InputDecoration(
                       labelText: '비밀번호',
-                      hintText: '비밀번호 입력 (체험: 1234)',
+                      hintText: '비밀번호 입력',
                       prefixIcon: const Icon(Icons.lock_outline, color: AppColors.primaryInk),
                       suffixIcon: IconButton(
                         icon: Icon(
@@ -120,29 +115,13 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 8),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          Checkbox(
-                            value: _autoLogin,
-                            activeColor: AppColors.primaryInk,
-                            onChanged: (v) => setState(() => _autoLogin = v ?? true),
-                          ),
-                          const Text('자동 로그인', style: TextStyle(fontSize: 14)),
-                        ],
+                      Checkbox(
+                        value: _autoLogin,
+                        activeColor: AppColors.primaryInk,
+                        onChanged: (v) => setState(() => _autoLogin = v ?? true),
                       ),
-                      TextButton(
-                        onPressed: _fillDemoAccount,
-                        child: const Text(
-                          '체험 계정 채우기 (admin/1234)',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AppColors.badgeText,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
+                      const Text('자동 로그인', style: TextStyle(fontSize: 14)),
                     ],
                   ),
                   if (_errorMessage.isNotEmpty) ...[
